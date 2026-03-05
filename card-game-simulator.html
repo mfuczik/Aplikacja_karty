@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pile Discard — Dynamic Systems Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne+Mono&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --border: #2a2a3a;
+    --accent: #e8c547;
+    --accent2: #ff6b6b;
+    --text: #e8e8f0;
+    --muted: #6b6b88;
+    --card-bg: #1a1a28;
+    --green: #4ecb82;
+    --blue: #5b9cf6;
+    --hearts: #ff6b6b;
+    --diamonds: #ff9f6b;
+    --clubs: #a0b4ff;
+    --spades: #c8d8ff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(232,197,71,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,197,71,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 28px 20px;
+  }
+
+  header {
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  header h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); }
+  header p  { color: var(--muted); font-size: 0.8rem; font-family: 'Syne Mono', monospace; }
+
+  .setup-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+
+  .setup-panel h2 {
+    font-size: 0.7rem;
+    font-family: 'Syne Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .controls-row {
+    display: flex;
+    gap: 16px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  .control-group { display: flex; flex-direction: column; gap: 5px; }
+
+  label {
+    font-size: 0.72rem;
+    font-family: 'Syne Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  input[type="number"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Syne Mono', monospace;
+    font-size: 0.95rem;
+    padding: 7px 10px;
+    border-radius: 6px;
+    width: 72px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="number"]:focus { border-color: var(--accent); }
+
+  .mapping-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 7px;
+    margin-top: 12px;
+  }
+
+  .map-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .map-item .card-label {
+    font-family: 'Syne Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+    min-width: 26px;
+  }
+
+  .map-item span.arrow { color: var(--border); font-size: 0.7rem; }
+
+  .map-item input[type="number"] {
+    width: 50px;
+    padding: 4px 7px;
+    font-size: 0.82rem;
+  }
+
+  .btn {
+    padding: 9px 18px;
+    border-radius: 6px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary { background: var(--accent); color: #0a0a0f; }
+  .btn-primary:hover { background: #f5d55f; transform: translateY(-1px); }
+
+  .btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+  .btn-shuffle { background: #7c5cbf; color: #fff; }
+  .btn-shuffle:hover { background: #9b7de0; }
+
+  .btn-step { background: var(--blue); color: #fff; }
+  .btn-step:hover { background: #7aadff; }
+  .btn-step:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  .btn-auto { background: var(--green); color: #0a0a0f; }
+  .btn-auto:hover { background: #6de29b; }
+  .btn-auto:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+
+  .game-panel { display: none; }
+  .game-panel.active { display: block; }
+
+  .game-status-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-family: 'Syne Mono', monospace;
+    font-size: 0.77rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stat-pill .label { color: var(--muted); }
+  .stat-pill .value { color: var(--text); font-weight: 700; }
+  .stat-pill.highlight .value { color: var(--accent); }
+
+  .pile-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+
+  .pile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pile-header h3 {
+    font-size: 0.68rem;
+    font-family: 'Syne Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .pointer-indicator {
+    font-family: 'Syne Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pointer-arrow { color: var(--accent); }
+
+  .cards-display {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-height: 50px;
+  }
+
+  .card-chip {
+    height: 46px;
+    min-width: 38px;
+    padding: 0 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    font-family: 'Syne Mono', monospace;
+    font-weight: 700;
+    border: 1.5px solid;
+    transition: all 0.25s ease;
+    line-height: 1.1;
+  }
+
+  .card-chip .rank { font-size: 0.82rem; }
+  .card-chip .suit { font-size: 0.7rem; opacity: 0.85; }
+
+  .card-chip.normal { background: var(--card-bg); border-color: var(--border); }
+
+  .card-chip.suit-h { color: var(--hearts); }
+  .card-chip.suit-d { color: var(--diamonds); }
+  .card-chip.suit-c { color: var(--clubs); }
+  .card-chip.suit-s { color: var(--spades); }
+
+  .card-chip.picked {
+    background: rgba(232,197,71,0.18);
+    border-color: var(--accent);
+    color: var(--accent) !important;
+    animation: pulse-gold 0.45s ease;
+  }
+
+  .card-chip.discarded {
+    background: rgba(255,107,107,0.1);
+    border-color: var(--accent2);
+    color: var(--accent2) !important;
+    opacity: 0.5;
+    text-decoration: line-through;
+    animation: fade-red 0.35s ease;
+  }
+
+  .card-chip.gone { display: none; }
+
+  @keyframes pulse-gold {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.15); box-shadow: 0 0 14px rgba(232,197,71,0.5); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes fade-red {
+    0%   { background: rgba(255,107,107,0.35); }
+    100% { background: rgba(255,107,107,0.1); }
+  }
+
+  .scrollable-hint {
+    font-size: 0.62rem;
+    color: var(--muted);
+    font-family: 'Syne Mono', monospace;
+    margin-top: 8px;
+    opacity: 0.5;
+  }
+
+  .action-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+
+  .speed-control { display: flex; align-items: center; gap: 7px; }
+
+  select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Syne Mono', monospace;
+    font-size: 0.78rem;
+    padding: 5px 9px;
+    border-radius: 6px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .log-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+
+  .log-panel h3 {
+    font-size: 0.68rem;
+    font-family: 'Syne Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  .log-entries {
+    max-height: 180px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .log-entry {
+    font-family: 'Syne Mono', monospace;
+    font-size: 0.76rem;
+    padding: 4px 9px;
+    border-radius: 4px;
+    border-left: 2px solid transparent;
+    animation: slide-in 0.18s ease;
+  }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-6px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-entry.pick    { background: rgba(232,197,71,0.07); border-color: var(--accent); color: var(--accent); }
+  .log-entry.discard { background: rgba(255,107,107,0.06); border-color: rgba(255,107,107,0.3); color: var(--muted); }
+  .log-entry.end     { background: rgba(255,107,107,0.12); border-color: var(--accent2); color: var(--accent2); font-weight: 700; }
+  .log-entry.win     { background: rgba(78,203,130,0.12); border-color: var(--green); color: var(--green); font-weight: 700; }
+
+  .result-banner {
+    display: none;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    font-weight: 800;
+    font-size: 1rem;
+    animation: banner-in 0.35s ease;
+  }
+
+  @keyframes banner-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-banner.show     { display: block; }
+  .result-banner.ended    { background: rgba(255,107,107,0.12); border: 1px solid var(--accent2); color: var(--accent2); }
+  .result-banner.finished { background: rgba(78,203,130,0.12); border: 1px solid var(--green); color: var(--green); }
+  .result-banner p { font-size: 0.78rem; font-weight: 400; color: var(--muted); margin-top: 5px; font-family: 'Syne Mono', monospace; }
+
+  .deck-note { font-family: 'Syne Mono', monospace; font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+  .deck-note span { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>PILE DISCARD</h1>
+    <p>dynamic systems — card game simulator</p>
+  </header>
+
+  <!-- SETUP -->
+  <div class="setup-panel" id="setupPanel">
+    <h2>// Game Setup</h2>
+
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Number of decks</label>
+        <input type="number" id="numDecks" value="1" min="1" max="10" oninput="onDecksChanged()" />
+        <div class="deck-note">= <span id="deckCardCount">52</span> cards total</div>
+      </div>
+      <div class="control-group">
+        <label>&nbsp;</label>
+        <button class="btn btn-shuffle" onclick="reshuffleDeck()">🔀 Reshuffle</button>
+      </div>
+    </div>
+
+    <div>
+      <label>Card rank → Discard value &nbsp;(0 – 10)</label>
+      <div class="mapping-grid" id="mappingGrid"></div>
+    </div>
+
+    <div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <button class="btn btn-secondary" onclick="randomizeMapping()">Randomize</button>
+      <button class="btn btn-secondary" onclick="setMapping(0)">All = 0</button>
+      <button class="btn btn-secondary" onclick="setMapping(1)">All = 1</button>
+      <button class="btn btn-primary" onclick="startGame()" style="margin-left:auto">▶ Start Game</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="game-panel" id="gamePanel">
+
+    <div class="result-banner" id="resultBanner"></div>
+
+    <div class="game-status-bar">
+      <div class="stat-pill highlight">
+        <span class="label">Step</span>
+        <span class="value" id="statStep">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="label">Cards left</span>
+        <span class="value" id="statLeft">—</span>
+      </div>
+      <div class="stat-pill">
+        <span class="label">Discarded total</span>
+        <span class="value" id="statDiscarded">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="label">Decks</span>
+        <span class="value" id="statDecks">—</span>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-step" id="btnStep" onclick="stepGame()">Step →</button>
+      <button class="btn btn-auto" id="btnAuto" onclick="toggleAuto()">Auto Play ▶</button>
+      <div class="speed-control">
+        <label>Speed</label>
+        <select id="speedSelect">
+          <option value="800">Slow</option>
+          <option value="400" selected>Normal</option>
+          <option value="150">Fast</option>
+          <option value="40">Instant</option>
+        </select>
+      </div>
+      <button class="btn btn-secondary" onclick="resetToSetup()" style="margin-left:auto">↩ Back</button>
+    </div>
+
+    <div class="pile-area">
+      <div class="pile-header">
+        <h3>// Pile (top → bottom)</h3>
+        <div class="pointer-indicator">
+          <span class="pointer-arrow">▶</span>
+          <span id="pointerText">Waiting...</span>
+        </div>
+      </div>
+      <div class="cards-display" id="cardsDisplay"></div>
+      <div class="scrollable-hint">Leftmost card = top of pile</div>
+    </div>
+
+    <div class="log-panel">
+      <h3>// Event Log</h3>
+      <div class="log-entries" id="logEntries"></div>
+    </div>
+
+  </div>
+
+</div>
+<script>
+  const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+  const SUITS = ['h','d','c','s'];
+  const SUIT_SYM = { h:'♥', d:'♦', c:'♣', s:'♠' };
+  const DEFAULT_VALS = {'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':3,'Q':3,'K':3,'A':1};
+
+  let shuffledOrder = [];
+  let pile = [];
+  let mapping = {};
+  let stepCount = 0;
+  let totalDiscarded = 0;
+  let gameOver = false;
+  let autoTimer = null;
+  let chipEls = {};
+
+  // Init
+  buildMappingGrid();
+  reshuffleDeck();
+
+  function onDecksChanged() {
+    const n = Math.max(1, parseInt(document.getElementById('numDecks').value) || 1);
+    document.getElementById('deckCardCount').textContent = n * 52;
+    reshuffleDeck();
+  }
+
+  function reshuffleDeck() {
+    const n = Math.max(1, parseInt(document.getElementById('numDecks').value) || 1);
+    document.getElementById('deckCardCount').textContent = n * 52;
+    const raw = [];
+    for (let d = 0; d < n; d++) {
+      for (const s of SUITS) {
+        for (const r of RANKS) {
+          raw.push({ rank: r, suit: s });
+        }
+      }
+    }
+    for (let i = raw.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [raw[i], raw[j]] = [raw[j], raw[i]];
+    }
+    shuffledOrder = raw;
+  }
+
+  function buildMappingGrid() {
+    const grid = document.getElementById('mappingGrid');
+    grid.innerHTML = '';
+    RANKS.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'map-item';
+      div.dataset.rank = r;
+      const val = Math.min(10, DEFAULT_VALS[r] ?? 1);
+      div.innerHTML = `<span class="card-label">${r}</span><span class="arrow">→</span><input type="number" min="0" max="10" value="${val}" />`;
+      grid.appendChild(div);
+    });
+  }
+
+  function getMapping() {
+    const m = {};
+    document.getElementById('mappingGrid').querySelectorAll('.map-item').forEach(el => {
+      let v = parseInt(el.querySelector('input').value);
+      if (isNaN(v) || v < 0) v = 0;
+      if (v > 10) v = 10;
+      el.querySelector('input').value = v;
+      m[el.dataset.rank] = v;
+    });
+    return m;
+  }
+
+  function randomizeMapping() {
+    document.getElementById('mappingGrid').querySelectorAll('.map-item input').forEach(inp => {
+      inp.value = Math.floor(Math.random() * 11);
+    });
+  }
+
+  function setMapping(v) {
+    document.getElementById('mappingGrid').querySelectorAll('.map-item input').forEach(inp => {
+      inp.value = v;
+    });
+  }
+
+  function startGame() {
+    mapping = getMapping();
+    pile = shuffledOrder.slice();
+    stepCount = 0;
+    totalDiscarded = 0;
+    gameOver = false;
+    chipEls = {};
+
+    document.getElementById('setupPanel').style.display = 'none';
+    document.getElementById('gamePanel').classList.add('active');
+    document.getElementById('statDecks').textContent = document.getElementById('numDecks').value;
+    document.getElementById('resultBanner').className = 'result-banner';
+    document.getElementById('btnStep').disabled = false;
+    document.getElementById('btnAuto').disabled = false;
+    document.getElementById('btnAuto').textContent = 'Auto Play ▶';
+
+    clearLog();
+    renderPile();
+    updateStats();
+    updatePointer();
+  }
+
+  function renderPile() {
+    const display = document.getElementById('cardsDisplay');
+    display.innerHTML = '';
+    chipEls = {};
+    pile.forEach((card, idx) => {
+      const chip = document.createElement('div');
+      chip.className = `card-chip normal suit-${card.suit}`;
+      chip.id = `chip-${idx}`;
+      chip.innerHTML = `<span class="rank">${card.rank}</span><span class="suit">${SUIT_SYM[card.suit]}</span>`;
+      chipEls[idx] = chip;
+      display.appendChild(chip);
+    });
+  }
+
+  function cardLabel(card) { return `${card.rank}${SUIT_SYM[card.suit]}`; }
+
+  function stepGame() {
+    if (gameOver || pile.length === 0) return;
+
+    stepCount++;
+    const picked = pile[0];
+    const discard = mapping[picked.rank] ?? 0;
+
+    if (chipEls[0]) chipEls[0].className = 'card-chip picked';
+    addLog(`Step ${stepCount}: Picked [${cardLabel(picked)}] → discard next ${discard}`, 'pick');
+
+    const remaining = pile.length - 1;
+    if (remaining < discard) {
+      gameOver = true;
+      pile.slice(1).forEach((_, i) => {
+        if (chipEls[i + 1]) chipEls[i + 1].className = 'card-chip discarded';
+      });
+      addLog(`GAME OVER — need ${discard} to discard, only ${remaining} remain.`, 'end');
+      showResult(false, stepCount, totalDiscarded, picked, discard, remaining);
+      updateStats();
+      stopAuto();
+      document.getElementById('btnStep').disabled = true;
+      document.getElementById('btnAuto').disabled = true;
+      return;
+    }
+
+    const discarded = pile.splice(1, discard);
+    pile.splice(0, 1);
+    totalDiscarded += discard;
+
+    discarded.forEach((_, i) => {
+      const key = i + 1;
+      if (chipEls[key]) {
+        chipEls[key].className = 'card-chip discarded';
+        setTimeout(() => { if (chipEls[key]) chipEls[key].className = 'card-chip gone'; }, 320);
+      }
+    });
+    setTimeout(() => { if (chipEls[0]) chipEls[0].className = 'card-chip gone'; }, 180);
+
+    if (discarded.length > 0)
+      addLog(`  └ Discarded: ${discarded.map(cardLabel).join(' ')}`, 'discard');
+
+    setTimeout(() => {
+      renderPile();
+      updateStats();
+      if (pile.length === 0) {
+        gameOver = true;
+        addLog('ALL CARDS CLEARED — You win!', 'win');
+        showResult(true, stepCount, totalDiscarded);
+        stopAuto();
+        document.getElementById('btnStep').disabled = true;
+        document.getElementById('btnAuto').disabled = true;
+      } else {
+        updatePointer();
+      }
+    }, 380);
+  }
+
+  function updatePointer() {
+    if (!pile.length) return;
+    const next = pile[0];
+    document.getElementById('pointerText').textContent =
+      `Next: [${cardLabel(next)}] → will discard ${mapping[next.rank] ?? 0}`;
+  }
+
+  function updateStats() {
+    document.getElementById('statStep').textContent = stepCount;
+    document.getElementById('statLeft').textContent = pile.length;
+    document.getElementById('statDiscarded').textContent = totalDiscarded;
+  }
+
+  function toggleAuto() {
+    if (autoTimer) { stopAuto(); return; }
+    document.getElementById('btnAuto').textContent = 'Pause ⏸';
+    document.getElementById('btnStep').disabled = true;
+    const speed = parseInt(document.getElementById('speedSelect').value);
+    autoTimer = setInterval(() => {
+      if (gameOver || pile.length === 0) { stopAuto(); return; }
+      stepGame();
+    }, speed);
+  }
+
+  function stopAuto() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    document.getElementById('btnAuto').textContent = 'Auto Play ▶';
+    if (!gameOver) document.getElementById('btnStep').disabled = false;
+  }
+
+  function addLog(msg, type) {
+    const el = document.createElement('div');
+    el.className = `log-entry ${type}`;
+    el.textContent = msg;
+    const log = document.getElementById('logEntries');
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function clearLog() { document.getElementById('logEntries').innerHTML = ''; }
+
+  function showResult(win, steps, discarded, pickedCard, needed, available) {
+    const banner = document.getElementById('resultBanner');
+    if (win) {
+      banner.className = 'result-banner show finished';
+      banner.innerHTML = `🏆 CLEARED! All cards gone.<p>${steps} steps · ${discarded} cards discarded total</p>`;
+    } else {
+      banner.className = 'result-banner show ended';
+      banner.innerHTML = `✗ GAME OVER — [${cardLabel(pickedCard)}] needs ${needed} discards, only ${available} left.<p>${steps} steps completed · ${discarded} cards discarded</p>`;
+    }
+  }
+
+  function resetToSetup() {
+    stopAuto();
+    document.getElementById('gamePanel').classList.remove('active');
+    document.getElementById('setupPanel').style.display = '';
+  }
+</script>
+</body>
+</html>
